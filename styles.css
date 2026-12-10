@@ -781,15 +781,7 @@ button {
 }
 
 .tarjeta-portada::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-  opacity: 0.78;
-  background:
-    radial-gradient(circle at 7px 9px, rgba(242, 231, 207, 0.86) 0 2.7px, transparent 3.2px) 0 0 / 14px 18px repeat-y,
-    radial-gradient(circle at calc(100% - 7px) 9px, rgba(242, 231, 207, 0.86) 0 2.7px, transparent 3.2px) 100% 0 / 14px 18px repeat-y;
+  content: none;
 }
 
 .tarjeta-portada::after {
@@ -1912,21 +1904,11 @@ html .saltar {
 
 html .cabecera {
   background: rgba(7, 7, 6, 0.95);
-  border-bottom: 0;
+  border-bottom: 1px solid rgba(242, 236, 220, 0.28);
 }
 
 html .cabecera::after {
-  content: '';
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 8px;
-  background:
-    radial-gradient(circle at 6px 4px, rgba(242, 236, 220, 0.55) 0 2.3px, transparent 2.8px) 0 0 / 18px 8px repeat-x;
-  border-bottom: 1px solid rgba(242, 236, 220, 0.28);
-  opacity: 0.75;
-  pointer-events: none;
+  content: none;
 }
 
 html .marca-titulo {

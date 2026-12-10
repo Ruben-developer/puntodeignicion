@@ -218,9 +218,7 @@ function crearPoster(pelicula) {
   const tituloOriginal = esc(pelicula.tituloOriginal);
   const id = esc(pelicula.id);
 
-  const agujeros = Array.from({ length: 34 }, (_, i) =>
-    `<circle cx="18" cy="${13 + i * 26}" r="4.2"/><circle cx="582" cy="${13 + i * 26}" r="4.2"/>`
-  ).join('');
+  const agujeros = '';
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" width="600" height="900" role="img" aria-labelledby="titulo-${id} desc-${id}">
   <title id="titulo-${id}">Cartel de ${esc(pelicula.titulo)}</title>
