@@ -219,10 +219,24 @@
           </button>
           <p class="reproductor-nota" id="notaReproductor">Reproducción desde Internet Archive</p>
         </div>
+        <div class="reproductor-carga" id="reproductorCarga" role="status" aria-live="polite" hidden>
+          <span class="reproductor-spinner" aria-hidden="true"></span>
+          <p id="reproductorCargaTexto">Cargando desde Internet Archive…</p>
+        </div>
         <p class="reproductor-error" id="reproductorError" hidden>No se pudo cargar el video. <a id="enlaceError" href="#" target="_blank" rel="noopener noreferrer">Abrir la fuente original</a>.</p>
       </div>
 
       <div class="modal-contenido">
+        <nav class="ficha-nav" id="fichaNav" aria-label="Navegar entre fichas" hidden>
+          <button class="ficha-nav-boton ficha-nav-anterior" type="button" id="fichaAnterior">
+            <svg class="icono" aria-hidden="true"><use href="#i-arrow"></use></svg> Anterior
+          </button>
+          <p class="ficha-nav-cuenta" id="fichaCuenta" aria-live="polite"></p>
+          <button class="ficha-nav-boton ficha-nav-siguiente" type="button" id="fichaSiguiente">
+            Siguiente <svg class="icono" aria-hidden="true"><use href="#i-arrow"></use></svg>
+          </button>
+        </nav>
+
         <div class="modal-principal">
           <p class="antetitulo" id="fichaCategoria">Categoría</p>
           <h2 id="fichaTitulo">Título</h2>

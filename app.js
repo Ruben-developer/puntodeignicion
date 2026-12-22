@@ -25,6 +25,7 @@
     .replace(/[\u0300-\u036f]/g, '');
 
   const texto = (valor) => String(valor ?? '').trim();
+  const ORDENES = ['recientes', 'antiguas', 'titulo'];
   const sinProtocolo = (url) => String(url ?? '').replace(/^https?:\/\//i, '');
   const nombreArchivo = (url) => {
     try {
@@ -75,6 +76,76 @@
     const datos = await respuesta.json();
     if (!Array.isArray(datos)) throw new Error('datos/peliculas.json: se esperaba una lista');
     return datos.map(normalizarPelicula);
+  }
+
+  /* ----------------------------------------------------------
+     Filtros compartibles en la URL
+     ---------------------------------------------------------- */
+
+  function leerParametrosURL() {
+    const parametros = new URLSearchParams(window.location.search);
+
+    const busqueda = parametros.get('q');
+    if (busqueda !== null) estado.busqueda = busqueda;
+
+    const categoria = parametros.get('cat');
+    if (categoria) estado.categoria = categoria;
+
+    const orden = parametros.get('orden');
+    if (ORDENES.includes(orden)) estado.orden = orden;
+  }
+
+  function normalizarCategoria() {
+    const existe = estado.peliculas.some((p) => p.categoria === estado.categoria);
+    if (estado.categoria !== 'Todas' && !existe) estado.categoria = 'Todas';
+  }
+
+  function sincronizarFormulario() {
+    const buscador = $('#buscador');
+    if (buscador) buscador.value = estado.busqueda;
+
+    const orden = $('#orden');
+    if (orden) orden.value = estado.orden;
+  }
+
+  function escribirParametrosURL(reemplazar = true) {
+    const url = new URL(window.location.href);
+    const parametros = url.searchParams;
+    const busqueda = estado.busqueda.trim();
+
+    if (busqueda) parametros.set('q', busqueda);
+    else parametros.delete('q');
+
+    if (estado.categoria !== 'Todas') parametros.set('cat', estado.categoria);
+    else parametros.delete('cat');
+
+    if (estado.orden !== 'recientes') parametros.set('orden', estado.orden);
+    else parametros.delete('orden');
+
+    /* Enlaces antiguos con ?tema=: el sitio ya no tiene salas. */
+    parametros.delete('tema');
+
+    const consulta = parametros.toString();
+    const destino = `${url.pathname}${consulta ? `?${consulta}` : ''}${url.hash}`;
+    const actual = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+
+    if (destino !== actual) {
+      window.history[reemplazar ? 'replaceState' : 'pushState'](null, '', destino);
+    }
+  }
+
+  function aplicarURL() {
+    if (!estado.peliculas.length) return;
+
+    estado.busqueda = '';
+    estado.categoria = 'Todas';
+    estado.orden = 'recientes';
+    leerParametrosURL();
+    normalizarCategoria();
+    sincronizarFormulario();
+    marcarFiltros();
+    renderizarCatalogo();
+    actualizarNavegacionFicha();
   }
 
   /* ----------------------------------------------------------
@@ -283,6 +354,7 @@
 
     if (vacio) vacio.hidden = lista.length !== 0;
     rejilla.hidden = lista.length === 0;
+    actualizarNavegacionFicha();
   }
 
   /* ----------------------------------------------------------
@@ -295,19 +367,57 @@
   const portadaImagen = $('#portadaReproductor');
   const errorReproductor = $('#reproductorError');
   const enlaceError = $('#enlaceError');
+  const cargaReproductor = $('#reproductorCarga');
+  const textoCargaReproductor = $('#reproductorCargaTexto');
+
+  const MENSAJE_CARGA = 'Cargando desde Internet Archive…';
+  let temporizadorCarga = 0;
 
   function asignarTexto(id, valor) {
     const elemento = document.getElementById(id);
     if (elemento) elemento.textContent = texto(valor) || '—';
   }
 
+  function mostrarCarga(mensaje = MENSAJE_CARGA) {
+    if (textoCargaReproductor) textoCargaReproductor.textContent = mensaje;
+    if (cargaReproductor) cargaReproductor.hidden = false;
+    if (reproductor) reproductor.setAttribute('aria-busy', 'true');
+  }
+
+  function ocultarCarga() {
+    window.clearTimeout(temporizadorCarga);
+    temporizadorCarga = 0;
+    if (cargaReproductor) cargaReproductor.hidden = true;
+    if (reproductor) reproductor.removeAttribute('aria-busy');
+  }
+
+  function ocultarErrorReproductor() {
+    if (errorReproductor) errorReproductor.hidden = true;
+  }
+
+  function marcarReproductorListo() {
+    ocultarCarga();
+    ocultarErrorReproductor();
+  }
+
+  function programarTardanzaReproductor() {
+    window.clearTimeout(temporizadorCarga);
+    temporizadorCarga = window.setTimeout(() => {
+      if (!estado.abierta || !reproductor || !reproductor.getAttribute('src')) return;
+      ocultarCarga();
+      if (errorReproductor) errorReproductor.hidden = false;
+      if (enlaceError) enlaceError.href = estado.abierta.fuente;
+    }, 20000);
+  }
+
   function limpiarReproductor() {
     if (!reproductor) return;
+    ocultarCarga();
     reproductor.pause();
     reproductor.removeAttribute('src');
     reproductor.load();
     if (portadaReproductor) portadaReproductor.hidden = false;
-    if (errorReproductor) errorReproductor.hidden = true;
+    ocultarErrorReproductor();
   }
 
   function pintarFicha(pelicula) {
@@ -383,6 +493,51 @@
     if (panel) panel.scrollTop = 0;
   }
 
+  function actualizarHashFicha(pelicula) {
+    const url = new URL(window.location.href);
+    url.hash = `p=${encodeURIComponent(pelicula.id)}`;
+    const destino = `${url.pathname}${url.search}${url.hash}`;
+    const actual = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (destino !== actual) window.history.replaceState(null, '', destino);
+  }
+
+  function actualizarNavegacionFicha() {
+    const nav = $('#fichaNav');
+    if (!nav) return;
+
+    if (!estado.abierta) {
+      nav.hidden = true;
+      return;
+    }
+
+    const lista = seleccionarPeliculas();
+    const indice = lista.findIndex((p) => p.id === estado.abierta.id);
+    if (indice < 0) {
+      nav.hidden = true;
+      return;
+    }
+
+    const anterior = $('#fichaAnterior');
+    const siguiente = $('#fichaSiguiente');
+    const cuenta = $('#fichaCuenta');
+
+    nav.hidden = lista.length < 2;
+    if (cuenta) {
+      cuenta.textContent = `${formateador.format(indice + 1)} / ${formateador.format(lista.length)}`;
+    }
+    if (anterior) anterior.disabled = indice === 0;
+    if (siguiente) siguiente.disabled = indice === lista.length - 1;
+  }
+
+  function navegarFicha(direccion) {
+    if (!estado.abierta) return;
+    const lista = seleccionarPeliculas();
+    const indice = lista.findIndex((p) => p.id === estado.abierta.id);
+    if (indice < 0) return;
+    const destino = lista[indice + direccion];
+    if (destino) abrirFicha(destino.id);
+  }
+
   function abrirFicha(id) {
     if (!ficha) return;
     const pelicula = estado.peliculas.find((p) => p.id === id);
@@ -391,6 +546,8 @@
     if (estado.abierta && estado.abierta.id !== pelicula.id) limpiarReproductor();
     estado.abierta = pelicula;
     pintarFicha(pelicula);
+    actualizarHashFicha(pelicula);
+    actualizarNavegacionFicha();
 
     if (!ficha.open) ficha.showModal();
   }
@@ -399,12 +556,15 @@
     const pelicula = estado.abierta;
     if (!pelicula || !reproductor) return;
 
-    if (errorReproductor) errorReproductor.hidden = true;
+    ocultarCarga();
+    ocultarErrorReproductor();
     if (portadaReproductor) portadaReproductor.hidden = true;
     if (enlaceError) enlaceError.href = pelicula.fuente;
 
+    mostrarCarga();
     reproductor.src = pelicula.video;
     reproductor.load();
+    programarTardanzaReproductor();
 
     const intento = reproductor.play();
     if (intento && typeof intento.catch === 'function') {
@@ -506,6 +666,7 @@
         estado.categoria = botonFiltro.dataset.categoria || 'Todas';
         marcarFiltros();
         renderizarCatalogo();
+        escribirParametrosURL(false);
       }
     });
 
@@ -514,6 +675,7 @@
       buscador.addEventListener('input', () => {
         estado.busqueda = buscador.value;
         renderizarCatalogo();
+        escribirParametrosURL(true);
       });
     }
 
@@ -522,6 +684,7 @@
       orden.addEventListener('change', () => {
         estado.orden = orden.value;
         renderizarCatalogo();
+        escribirParametrosURL(false);
       });
     }
 
@@ -535,6 +698,7 @@
         if (orden) orden.value = 'recientes';
         marcarFiltros();
         renderizarCatalogo();
+        escribirParametrosURL(false);
         if (buscador) buscador.focus();
       });
     }
@@ -551,6 +715,7 @@
         const abierta = estado.abierta;
         limpiarReproductor();
         estado.abierta = null;
+        actualizarNavegacionFicha();
         if (abierta && window.location.hash === `#p=${encodeURIComponent(abierta.id)}`) {
           window.history.replaceState(null, '', window.location.pathname + window.location.search);
         }
@@ -560,10 +725,21 @@
     const proyectarBoton = $('#proyectar');
     if (proyectarBoton) proyectarBoton.addEventListener('click', proyectar);
 
+    const anterior = $('#fichaAnterior');
+    if (anterior) anterior.addEventListener('click', () => navegarFicha(-1));
+
+    const siguiente = $('#fichaSiguiente');
+    if (siguiente) siguiente.addEventListener('click', () => navegarFicha(1));
+
     if (reproductor) {
+      for (const evento of ['canplay', 'playing', 'loadeddata']) {
+        reproductor.addEventListener(evento, marcarReproductorListo);
+      }
+
       reproductor.addEventListener('error', () => {
         if (!estado.abierta) return;
         if (!reproductor.getAttribute('src')) return;
+        ocultarCarga();
         if (errorReproductor) errorReproductor.hidden = false;
         if (enlaceError) enlaceError.href = estado.abierta.fuente;
       });
@@ -573,8 +749,27 @@
     if (copiar) copiar.addEventListener('click', copiarEnlace);
 
     window.addEventListener('hashchange', leerHash);
+    window.addEventListener('popstate', aplicarURL);
 
     document.addEventListener('keydown', (evento) => {
+      if (ficha
+        && ficha.open
+        && !evento.defaultPrevented
+        && !evento.metaKey
+        && !evento.ctrlKey
+        && !evento.altKey
+        && (evento.key === 'ArrowLeft' || evento.key === 'ArrowRight')) {
+        const objetivo = evento.target;
+        const enReproductor = objetivo instanceof Element && objetivo.closest('.reproductor');
+        const escribiendo = objetivo instanceof HTMLElement
+          && (objetivo.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(objetivo.tagName));
+        if (!enReproductor && !escribiendo) {
+          evento.preventDefault();
+          navegarFicha(evento.key === 'ArrowLeft' ? -1 : 1);
+          return;
+        }
+      }
+
       if (evento.key !== '/' || evento.defaultPrevented || evento.metaKey || evento.ctrlKey || evento.altKey) return;
       if (ficha && ficha.open) return;
       const objetivo = evento.target;
@@ -599,9 +794,13 @@
 
     try {
       estado.peliculas = await cargarPeliculas();
+      leerParametrosURL();
+      normalizarCategoria();
+      sincronizarFormulario();
       pintarEstadisticas();
       renderizarFiltros();
       renderizarCatalogo();
+      escribirParametrosURL(true);
       if (estadoCatalogo) estadoCatalogo.hidden = true;
       leerHash();
     } catch (error) {

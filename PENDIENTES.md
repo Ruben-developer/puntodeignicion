@@ -15,8 +15,8 @@
 ## Producto
 
 - [ ] Añadir búsqueda por año y por país, además de la búsqueda libre actual.
-- [ ] Guardar filtros en la URL (`?q=…&cat=…`) para compartir una vista concreta.
-- [ ] Añadir una vista de "obra anterior / siguiente" dentro de la ficha.
+- [x] Guardar filtros en la URL (`?q=…&cat=…&orden=…`) para compartir una vista concreta.
+- [x] Añadir una vista de "obra anterior / siguiente" dentro de la ficha.
 - [ ] Valorar una página de fuentes y otra de licencias, enlazadas desde el pie.
 - [ ] Probar la sala Nitrato rojo en pantalla y decidir si se ajusta el
       contraste, la tipografía o los carteles antes de dar el diseño por
